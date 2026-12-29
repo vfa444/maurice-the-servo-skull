@@ -1,0 +1,12 @@
+# Copy this file to wrangler.toml and fill in your own values.
+name = "maurice-servo-skull"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+OWNER_ID = "YOUR_DISCORD_USER_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "venitsu-tracker"
+database_id = "YOUR_D1_DATABASE_ID"
