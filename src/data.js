@@ -36,7 +36,8 @@ export const CLASSES = [
 
 // Order matters: the first word found wins.
 export const OP_DIFFICULTIES = ['absolute', 'lethal', 'ruthless', 'substantial', 'average', 'minimal', 'hard', 'normal'];
-export const SIEGE_RANK = { normal: 1, substantial: 2, hard: 3, absolute: 4 };
+// Siege only has Normal and Hard: Normal counts as Substantial, Hard counts as Absolute.
+export const SIEGE_RANK = { normal: 2, substantial: 2, hard: 4, absolute: 4 };
 
 export const MODIFIER_SETS = [
   ['none', 'No custom modifiers'],

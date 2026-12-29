@@ -1,6 +1,7 @@
 import { OPS, CLASSES, SIEGE_RANK, SOLOS, PATCH14, TERMINATOR_POSTED, ACCOLADE_CHOICES, MEDALS } from './data.js';
 
 const DAY = 86400000;
+const DOMINUS_POSTED = Date.UTC(2026, 6, 28); // Dominus runs count only after the accolade was posted
 const byNewest = (a, b) => (b.posted_at ?? 0) - (a.posted_at ?? 0);
 const cls = (key) => CLASSES.find((c) => c.key === key);
 
@@ -35,7 +36,8 @@ function dominusRuns(ctx, klass) {
   for (const r of [...ctx.reports].sort(byNewest)) {
     if (r.mode !== 'op' || r.difficulty !== 'hard' || r.modifiers !== 'dominus' || r.class !== klass) continue;
     if (r.team_incaps !== 0 || (r.armoury ?? 0) < 1 || r.rank_a !== 1) continue;
-    if (r.geneseed !== 1 && r.operation !== 'Obelisk') continue;
+    if (r.geneseed !== 1) continue; // Geneseed is now required on Obelisk too
+    if ((r.posted_at ?? 0) < DOMINUS_POSTED) continue;
     if (excluded.includes(r.operation) || seen.has(r.operation)) continue;
     const faction = OPS.find((o) => o.name === r.operation)?.faction;
     if (faction === 'tyranid' || faction === 'chaos') {
@@ -82,7 +84,7 @@ const BUILDERS = {
     return {
       title: 'Mors Draconis',
       held: ctx.f('mors'),
-      reqs: [req('Substantial Siege, wave 25, 0 incaps', ctx.f('mors') || runs.length, { links: runs.slice(0, 1).map((r) => r.link), held: ctx.f('mors') })],
+      reqs: [req('Normal (Substantial) Siege, wave 25, 0 incaps', ctx.f('mors') || runs.length, { links: runs.slice(0, 1).map((r) => r.link), held: ctx.f('mors') })],
     };
   },
   immortalis: (ctx) => {
@@ -90,7 +92,7 @@ const BUILDERS = {
     return {
       title: 'Immortalis Vigili',
       held: ctx.f('immortalis_vigili'),
-      reqs: [req('Hard Siege, wave 25, 0 incaps', ctx.f('immortalis_vigili') || runs.length, { links: runs.slice(0, 1).map((r) => r.link), held: ctx.f('immortalis_vigili') })],
+      reqs: [req('Hard (Absolute) Siege, wave 25, 0 incaps', ctx.f('immortalis_vigili') || runs.length, { links: runs.slice(0, 1).map((r) => r.link), held: ctx.f('immortalis_vigili') })],
     };
   },
 
@@ -172,7 +174,7 @@ for (const c of CLASSES) {
         req('Rank: Battle Brother or higher', ctx.f('rank_bb'), { held: ctx.f('rank_bb') }),
         req(`Peritus ${c.latin}`, ctx.f(`peritus_${c.key}`), { held: ctx.f(`peritus_${c.key}`) }),
         req(`Reliquii ${c.latin} (all ${c.label} weapons Relic)`, rel, { held: rel }),
-        req(`2 full Tyranid ops as ${c.label} (Custom Hard, Dominus mods, 0 team incaps, Geneseed, Armoury Data, Rank A)`, runs.tyranid.length >= 2, {
+        req(`2 full Tyranid ops as ${c.label} (Custom Hard, Dominus mods, 0 team incaps, Geneseed, Armoury Data, Rank A, after 28 Jul 2026)`, runs.tyranid.length >= 2, {
           progress: `${Math.min(runs.tyranid.length, 2)}/2`,
           links: runs.tyranid.slice(0, 2).map((r) => r.link),
         }),
@@ -223,12 +225,12 @@ Object.assign(BUILDERS, {
   }),
 
   ardens: (ctx) => {
-    const best = Math.max(0, ...ctx.reports.filter((r) => r.mode === 'siege' && r.difficulty === 'substantial').map((r) => r.wave ?? 0));
-    return { title: 'Ardens Vigili', held: ctx.f('ardens'), reqs: [req('Highest Substantial Siege wave this patch (leaderboard record)', ctx.f('ardens'), { progress: best ? `your best logged: wave ${best}` : null, held: ctx.f('ardens') })] };
+    const best = Math.max(0, ...ctx.reports.filter((r) => r.mode === 'siege' && SIEGE_RANK[r.difficulty] === 2).map((r) => r.wave ?? 0));
+    return { title: 'Ardens Vigili', held: ctx.f('ardens'), reqs: [req('Highest Normal (Substantial) Siege wave this patch (leaderboard record)', ctx.f('ardens'), { progress: best ? `your best logged: wave ${best}` : null, held: ctx.f('ardens') })] };
   },
   cineres: (ctx) => {
-    const best = Math.max(0, ...ctx.reports.filter((r) => r.mode === 'siege' && r.difficulty === 'absolute').map((r) => r.wave ?? 0));
-    return { title: 'Cineres Vigili', held: ctx.f('cineres'), reqs: [req('Highest Absolute Siege wave this patch (leaderboard record)', ctx.f('cineres'), { progress: best ? `your best logged: wave ${best}` : null, held: ctx.f('cineres') })] };
+    const best = Math.max(0, ...ctx.reports.filter((r) => r.mode === 'siege' && SIEGE_RANK[r.difficulty] === 4).map((r) => r.wave ?? 0));
+    return { title: 'Cineres Vigili', held: ctx.f('cineres'), reqs: [req('Highest Hard (Absolute) Siege wave this patch (leaderboard record)', ctx.f('cineres'), { progress: best ? `your best logged: wave ${best}` : null, held: ctx.f('cineres') })] };
   },
 
   dragonguard: simple('Company Dragonguard', 'dragonguard', (ctx) => [
@@ -263,7 +265,7 @@ Object.assign(BUILDERS, {
     const pvp = after(['pvp']);
     const wait = start ? null : 'counts from the day you get Crux: set it with /setup crux_date';
     const runs = new Map(uniqueOps(opRuns(ctx, (r) => r.difficulty === 'hard' && r.modifiers === 'terminator' && r.team_incaps === 0
-      && (r.armoury ?? 0) >= 1 && r.rank_a === 1 && (r.geneseed === 1 || r.operation === 'Obelisk') && (r.posted_at ?? 0) >= TERMINATOR_POSTED)).map((r) => [r.operation, r]));
+      && (r.armoury ?? 0) >= 1 && r.rank_a === 1 && r.geneseed === 1 && (r.posted_at ?? 0) >= TERMINATOR_POSTED)).map((r) => [r.operation, r]));
     const dom = countHeld(ctx, 'dominus');
     return {
       title: 'Terminator',
@@ -275,7 +277,7 @@ Object.assign(BUILDERS, {
         req('All Dominus accolades', ctx.f('dominus_totalum') || dom === 7, { progress: `${dom}/7` }),
         req('75 MORE operations in #operations-reports, after getting Crux', ops.length >= 75, { progress: wait ?? `${ops.length}/75`, links: linksOf(ops) }),
         req('25 MORE reports in #eternal-war-reports, after getting Crux', pvp.length >= 25, { progress: wait ?? `${pvp.length}/25`, links: linksOf(pvp) }),
-        opsReq(ctx, 'All 13 ops on Custom Hard with the Terminator modifiers: Geneseed (not Obelisk), 1 Armoury Data, Rank A, 0 team incaps, XVIIIth only', runs, 'terminator_ops'),
+        opsReq(ctx, 'All 13 ops on Custom Hard with the Terminator modifiers: Geneseed, 1 Armoury Data, Rank A, 0 team incaps, XVIIIth only', runs, 'terminator_ops'),
       ],
     };
   },
@@ -311,7 +313,7 @@ Object.assign(BUILDERS, {
   defender: simple('Defender of Humanity', 'defender', (ctx) => [flagReq(ctx, 'defender', '100% in-game achievements')]),
 
   zulra: simple("Zul'ra Konh Memory", 'zulra', (ctx) => {
-    const runs = ctx.reports.filter((r) => r.mode === 'siege' && r.modifiers === 'zulra' && ['hard', 'normal'].includes(r.difficulty)
+    const runs = ctx.reports.filter((r) => r.mode === 'siege' && r.modifiers === 'zulra' && (SIEGE_RANK[r.difficulty] ?? 0) >= 2
       && (r.wave ?? 0) >= 20 && r.my_incaps !== null && r.my_incaps <= 1).sort(byNewest);
     return [req('Siege wave 20 (Hard or Normal) with 3 of the 3rd, max 1 incap each (no deaths), 1 Dreadnought, class loadouts', ctx.f('zulra') || runs.length, { links: linksOf(runs.slice(0, 1)), held: ctx.f('zulra') })];
   }),
